@@ -2,7 +2,7 @@
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/server", "destination": "/server.html" },
-    { "source": "/api/(.*)", "destination": "/api" }
+    { "source": "/api/:path*", "destination": "/api/proxy?__path=:path*" }
   ],
-  "functions": { "api/**/*.js": { "maxDuration": 60 } }
+  "functions": { "api/proxy.js": { "maxDuration": 60 } }
 }

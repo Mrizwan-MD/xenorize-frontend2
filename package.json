@@ -1,1 +1,1 @@
-{ "name": "xenorize-vercel", "version": "2.0.0", "private": true, "engines": { "node": ">=18" }, "dependencies": {} }
+{ "name": "xenorize-vercel", "version": "2.0.0", "private": true, "engines": { "node": ">=18" } }

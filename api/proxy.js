@@ -24,11 +24,40 @@ const getJson = async (url, headers, timeout = 4000) => {
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.json();
 };
-async function alive() { // online servers, with their load
-  const list = await Promise.all(Object.entries(servers()).map(async ([id, url]) => {
-    try { const r = await getJson(`${url}/active`); return { id, url, count: r.count || 0, limit: r.limit || 0 }; } catch { return null; }
+// Har port ko Vercel khud check karta hai (kisi ek bot ki list par bharosa nahi)
+async function probe() {
+  return Promise.all(Object.entries(servers()).map(async ([id, url]) => {
+    const base = { id, name: id, url, active: true };
+    try {
+      const r = await getJson(`${url}/active`, undefined, 6000);
+      return { ...base, healthy: true, count: r.count || 0, limit: r.limit || 0, lastSeenAt: new Date().toISOString() };
+    } catch (e) { return { ...base, healthy: false, count: 0, limit: 0, error: e.cause?.code || e.message }; }
   }));
-  return list.filter(Boolean);
+}
+const withSpare = (s) => ({ ...s, activeUsers: s.count, spare: Math.max(s.limit - s.count, 0) });
+function statusOf(list) {
+  const ok = list.filter((s) => s.healthy); const total = (k) => ok.reduce((a, s) => a + s[k], 0);
+  return { success: true, totalServers: list.length, healthyServers: ok.length, totalActiveUsers: total('count'), totalCapacity: total('limit'), totalPairedUsers: total('count'), servers: list.map(withSpare) };
+}
+
+// Users ki list: ek bot ka jawab + har online server ke apne sessions
+async function paired(req, res, u, online) {
+  const first = await send(req, res, online[0].url, '/api/paired' + u.search, 20000);
+  if (first.status !== 200) return reply(res, first); // ghalat key waghera
+  const map = new Map((JSON.parse(first.data).users || []).map((x) => [x.number, x]));
+  const q = String(u.searchParams.get('number') || '').replace(/\D/g, ''); const st = u.searchParams.get('status');
+  await Promise.all(online.map(async (s) => {
+    try {
+      const r = await getJson(`${s.url}/sessions`, { 'x-api-key': req.headers['x-api-key'] || u.searchParams.get('key') || '' }, 8000);
+      for (const x of r.sessions || []) {
+        const number = String(x.number);
+        if (q && !number.includes(q)) continue;
+        map.set(number, { ...map.get(number), number, server: s.id, status: x.status === 'connected' ? 'connected' : 'pending' });
+      }
+    } catch { /* is server ke users pehli list se */ }
+  }));
+  const users = [...map.values()].filter((x) => !st || (st === 'connected') === (x.status === 'connected')).sort((a, b) => a.number.localeCompare(b.number));
+  return res.status(200).json({ success: true, total: users.length, users });
 }
 
 const fail = (res, status, error) => res.status(status).json({ success: false, error });
@@ -55,7 +84,20 @@ module.exports = async (req, res) => {
     if (pathname === '/api/proxy' && rewritten !== null) pathname = '/api/' + rewritten.split('/').map(encodeURIComponent).join('/');
     const path = pathname + u.search;
 
-    const online = await alive();
+    const all = await probe();
+    const online = all.filter((s) => s.healthy);
+    if (req.method === 'GET') {
+      if (/^\/api\/status\/?$/.test(pathname)) return res.status(200).json(statusOf(all));
+      if (/^\/api\/servers\/?$/.test(pathname)) return res.status(200).json({ success: true, total: all.length, servers: all.map(withSpare) });
+      const one = pathname.match(/^\/api\/status\/([^/]+)\/?$/);
+      if (one) { const s = all.find((x) => x.id === decodeURIComponent(one[1])); return s ? res.status(200).json({ success: true, ...withSpare(s) }) : fail(res, 404, 'Server not found'); }
+      // Jaanch: Vercel ko kaunsa port milta hai, aur bot ko khud kaunse server nazar aate hain
+      if (/^\/api\/check\/?$/.test(pathname)) {
+        let botSees = null;
+        if (online.length) botSees = await getJson(`${online[0].url}/api/servers`, undefined, 8000).then((r) => r.servers, () => null);
+        return res.status(200).json({ success: true, vercel: all.map((s) => ({ id: s.id, url: s.url, online: s.healthy, error: s.error })), askedBot: online[0]?.id || null, botSees });
+      }
+    }
     if (!online.length) return fail(res, 503, 'No server is online right now');
 
     // /api/sessions/<server>/... aur /api/panel/<server>/... usi server par jate hain
@@ -67,6 +109,8 @@ module.exports = async (req, res) => {
       if (!online.some((s) => s.id === id)) return fail(res, 503, `${id} is offline`);
       return reply(res, await send(req, res, url, path));
     }
+
+    if (req.method === 'GET' && /^\/api\/paired\/?$/.test(pathname)) return await paired(req, res, u, online);
 
     // Pairing: purana number apne server par, naya number sab se khali server par
     if (/^\/api\/code\/?$/.test(pathname)) {

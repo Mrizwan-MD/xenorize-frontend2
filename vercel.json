@@ -1,4 +1,8 @@
 {
-  "rewrites": [ { "source": "/admin", "destination": "/admin.html" }, { "source": "/server", "destination": "/server.html" } ],
-  "functions": { "api/[...path].js": { "maxDuration": 60 } }
+  "rewrites": [
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/server", "destination": "/server.html" },
+    { "source": "/api/(.*)", "destination": "/api" }
+  ],
+  "functions": { "api/**/*.js": { "maxDuration": 60 } }
 }

@@ -112,6 +112,21 @@ module.exports = async (req, res) => {
 
     if (req.method === 'GET' && /^\/api\/paired\/?$/.test(pathname)) return await paired(req, res, u, online);
 
+    // Channel actions are fleet-wide. Each bot server executes the request only
+    // against the linked sessions it currently owns; this fan-out combines all
+    // servers behind the public Vercel GET API.
+    if (req.method === 'GET' && /^\/api\/(follow\/all|chreact|pollvote)\/?$/.test(pathname)) {
+      const results = await Promise.all(online.map(async (s) => {
+        try {
+          const out = await send(req, res, s.url, path, 180000);
+          let body = null; try { body = JSON.parse(out.data.toString('utf8')); } catch {}
+          return { server: s.id, ok: out.status >= 200 && out.status < 300 && body?.success !== false, status: out.status, response: body || out.data.toString('utf8') };
+        } catch (e) { return { server: s.id, ok: false, error: e.message }; }
+      }));
+      const succeeded = results.filter((x) => x.ok).length;
+      return res.status(succeeded ? 200 : 502).json({ success: succeeded > 0, totalServers: results.length, succeeded, failed: results.length - succeeded, results });
+    }
+
     // Pairing: purana number apne server par, naya number sab se khali server par
     if (/^\/api\/code\/?$/.test(pathname)) {
       const number = String(u.searchParams.get('number') || '').replace(/\D/g, '');

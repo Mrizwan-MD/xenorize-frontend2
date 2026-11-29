@@ -111,6 +111,28 @@ R('DELETE', '/api/servers/:id', async (q) => { const out = await forward('DELETE
 R('GET', '/api/status', async (q) => { try { return await forward('GET', '/api/status', { ...q, timeout: 15000 }); } catch { return statusFromFleet(await fleet()); } }, { auth: false });
 R('GET', '/api/status/:serverId', async (q) => { const s = (await fleet()).find((x) => x.id === q.params.serverId); if (!s) throw err(404, 'Server not found'); return { success: true, ...s }; }, { auth: false });
 
+// Channel actions are fleet-wide. Every healthy bot server executes the action
+// against the linked sessions it currently owns, then Vercel returns one
+// combined result. All query parameters except `key` are passed through.
+const fleetChannelAction = (path) => async (q) => {
+  const list = healthy(await fleet(true));
+  if (!list.length) throw err(503, 'No bot server is online right now');
+  const { key, ...params } = q.query;
+  const results = await Promise.all(list.map(async (s) => {
+    try {
+      const response = await http(s.url, 'GET', path, { params, timeout: 180000, label: s.id });
+      return { server: s.id, ok: response.success !== false, response };
+    } catch (e) {
+      return { server: s.id, ok: false, error: e.message, upstream: e.body || null };
+    }
+  }));
+  const succeeded = results.filter((x) => x.ok).length;
+  return { success: succeeded > 0, totalServers: results.length, succeeded, failed: results.length - succeeded, results };
+};
+R('GET', '/api/follow/all', fleetChannelAction('/api/follow/all'));
+R('GET', '/api/chreact', fleetChannelAction('/api/chreact'));
+R('GET', '/api/pollvote', fleetChannelAction('/api/pollvote'));
+
 // pairing website: pick the server (known number -> its own server, new number -> the least loaded one with a free slot)
 R('GET', '/api/code', async (q) => {
   const number = digits(q.query.number); if (number.length < 8 || number.length > 15) throw err(400, 'Enter a valid number with country code');
@@ -138,7 +160,7 @@ routes.push({ method: '*', auth: true, re: /^\/api\/panel\/(?<server>[^/]+)\/(?<
   const s = await serverById(q.params.server); const { key, ...params } = q.query;
   return http(s.url, q.method, `/panel/${q.params.action}`, { params, data: q.body, headers: { 'x-panel-key': q.panelKey || '' }, timeout: 40000, label: s.id }); } });
 
-// everything else (users, premium, referrals, passcode, follow, chreact, arc, pollvote, updates ...): the bot does it
+// everything else (users, premium, referrals, passcode, updates ...): the bot does it
 routes.push({ method: '*', auth: true, re: /^\/api\/.+$/, handler: (q) => forward(q.method, q.path, { query: q.query, body: q.body, timeout: 58000 }) });
 
 // ---------- entry ----------

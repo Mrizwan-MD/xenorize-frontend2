@@ -531,6 +531,20 @@ async function copyCode(){
 codeBox.addEventListener('click',copyCode);
 codeBox.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();copyCode()}});
 
+
+/* the code lives only ~30 s on the server: show the seconds left, then ask for a new one */
+let codeTimer=null;
+function startCodeTimer(code){
+  clearInterval(codeTimer);
+  const end=Date.now()+28000;
+  codeTimer=setInterval(()=>{
+    if(currentCode!==code){clearInterval(codeTimer);return}
+    const left=Math.ceil((end-Date.now())/1000);
+    const h=codeBox.querySelector('.hint');
+    if(left<=0){clearInterval(codeTimer);currentCode=null;codeBox.classList.remove('active','copied');codeBox.innerHTML='<span class="empty-state">Code expired - generate a new one</span>';return}
+    if(h&&!codeBox.classList.contains('copied'))h.textContent='Tap code to copy • '+left+'s left';
+  },1000);
+}
 btn.addEventListener('click',async e=>{
   if(!selectedServerId){
     e.stopPropagation();
@@ -566,6 +580,7 @@ btn.addEventListener('click',async e=>{
     if(res.data.code){
       currentCode=res.data.code;
       codeBox.innerHTML='<span class="code-text">'+esc(currentCode)+'</span><span class="hint">Tap code to copy</span>';
+      startCodeTimer(currentCode);
       codeBox.classList.add('active');
       stepNum3.classList.add('done');
       showToast('Pairing code generated');

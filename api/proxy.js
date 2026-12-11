@@ -5,7 +5,7 @@
  * is liye Vercel domain par wohi data dikhta hai jo bot ke admin panel par.
  */
 const SERVERS = {
-  server1: 'http://93.115.106.210:7236',
+  server1: 'http://147.135.213.72:20027',
   server2: 'http://51.75.118.149:20179',
   server3: 'http://51.75.118.165:20277',
   server4: 'http://147.135.128.19:20173',

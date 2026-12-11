@@ -10,3 +10,8 @@ data bot servers wale MongoDB mein hi rehta hai.
 
 ## Server IP / port badle
 `api/proxy.js` mein upar `SERVERS` list edit karein.
+
+## Report page (admin panel)
+`public/admin.html` has the **Report** page (passcode `XENORMD` on the console home, then the Report button). It needs NO change in `api/proxy.js`:
+`/api/sessions/<server>/<number>/report` and `/api/sessions/<server>/report-check` are forwarded to the bot server like every other session call.
+The bot servers must run the updated code (`.opt-in`, `.opt-off`, `.report`, `.reportblock`, `.reportall`, `.reportblockall`).

@@ -629,6 +629,19 @@ function apiErr(err){
   </div>
 
   <div class="panel">
+    <div class="panel-head"><div class="panel-title"><i class="fas fa-plug"></i> YouTube download API</div></div>
+    <div class="panel-body">
+      <p class="set-note">Address used by <b>.play .video .ytmp3 .ytmp4 .movie .drama</b> on ALL servers. Key and endpoints stay the same. Same as the chat command <b>.ytapi &lt;link&gt;</b>.</p>
+      <form id="ytApiForm" style="display:flex;gap:8px;max-width:620px;flex-wrap:wrap;">
+        <input id="ytApiInput" class="admin-input" placeholder="http://1.2.3.4:3041" autocomplete="off" style="flex:1;min-width:220px;"/>
+        <button class="btn-amber" type="submit"><i class="fas fa-floppy-disk"></i> Save</button>
+        <button class="btn-ghost" type="button" id="ytApiReset">Reset</button>
+      </form>
+      <div id="ytApiStatus" style="font:11px var(--mono);color:var(--text-dim);margin-top:9px;">Loading…</div>
+    </div>
+  </div>
+
+  <div class="panel">
     <div class="panel-head"><div class="panel-title"><i class="fas fa-database"></i> Chat storage per server</div><button class="btn-ghost" id="setCdbRefresh"><i class="fas fa-rotate"></i> Refresh</button></div>
     <div class="panel-body">
       <p class="set-note">Session data always stays in each server's Heroku <b>MONGODB_URI</b> (fixed). Chat history can go to a separate Mongo that you add or remove here. No chat DB added = chats are not saved or shown. If an added chat DB is full or offline, chats pause while the bot keeps running, and resume by themselves when it recovers.</p>
@@ -825,11 +838,11 @@ function apiErr(err){
   async function loadServers(){
     try{
       const res = await axios.get('/api/servers?live=true');
-      servers = res.data.servers || [];
+      servers = (res.data.servers || []).filter(s=>s.healthy!==false); // offline servers are hidden
     }catch(e){
       try{
         const res2 = await axios.get('/api/servers');
-        servers = res2.data.servers || [];
+        servers = (res2.data.servers || []).filter(s=>s.healthy!==false);
       }catch(e2){ servers = []; }
     }
     renderRack();
@@ -837,7 +850,7 @@ function apiErr(err){
 
   function renderRack(){
     if(!servers.length){
-      rack.innerHTML = '<div class="rack-empty">No servers registered yet — click "Register server" above</div>';
+      rack.innerHTML = '<div class="rack-empty">No server online right now</div>';
       unlinkServer.innerHTML = '<option value="">No servers</option>';
       return;
     }
@@ -937,7 +950,19 @@ function apiErr(err){
     document.getElementById('chatDbHint').textContent=!d?'':d.state==='off'?'Chats are off. Add a chat database to save and view chats.':d.state&&d.state!=='ok'?'Chats are paused. The bot is running normally.':`Saving to ${d.target}`;
   }
   document.getElementById('chatDbManage').addEventListener('click',()=>selectedServer&&openChatDb(selectedServer));
-  document.getElementById('settingsBtn').addEventListener('click',()=>{ setView('settings'); loadFleetPasscodeStatus(); loadSettingsCdb(); });
+  async function loadYtApi(){
+    const st=document.getElementById('ytApiStatus'); if(!st) return;
+    try{ const r=await axios.get('/api/ytapi', authHeaders()); document.getElementById('ytApiInput').value=r.data.saved?r.data.url:''; st.textContent='In use: '+r.data.url+(r.data.saved?'':'  (default)'); }
+    catch(e){ st.textContent='Could not load (server online? old code?)'; }
+  }
+  async function saveYtApi(url){
+    const st=document.getElementById('ytApiStatus');
+    try{ const r=await axios.post('/api/ytapi',{url},authHeaders()); document.getElementById('ytApiInput').value=r.data.saved?r.data.url:''; st.textContent='In use: '+r.data.url+(r.data.saved?'':'  (default)'); showToast(r.data.reset?'API reset to default':'API saved (all servers)'); }
+    catch(e){ showToast((e.response&&e.response.data&&e.response.data.error)||'Could not save',true); }
+  }
+  document.getElementById('ytApiForm').addEventListener('submit',e=>{ e.preventDefault(); const v=document.getElementById('ytApiInput').value.trim(); if(!v) return showToast('Enter the API link',true); saveYtApi(v); });
+  document.getElementById('ytApiReset').addEventListener('click',()=>saveYtApi('reset'));
+  document.getElementById('settingsBtn').addEventListener('click',()=>{ setView('settings'); loadFleetPasscodeStatus(); loadSettingsCdb(); loadYtApi(); });
   document.getElementById('setBackBtn').addEventListener('click',()=>setView('home'));
   document.getElementById('setCdbRefresh').addEventListener('click',loadSettingsCdb);
   document.getElementById('setLockBtn').addEventListener('click',()=>lockBtn.click());

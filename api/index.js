@@ -21,7 +21,7 @@ const clean = (u) => String(u || '').trim().replace(/\/+$/, '');
 
 // Bots used to FIND the cluster (any one of them is enough). Add new ones here or in the SERVERS env var.
 const DEFAULT_SEEDS = [
-  { id: 'server1', url: 'http://147.135.213.72:20027' },
+  { id: 'server1', url: 'http://93.115.106.210:7236' },
   { id: 'server6', url: 'http://195.123.189.235:25987' },
 ];
 const SEEDS = (() => {

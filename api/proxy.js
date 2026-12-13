@@ -10,6 +10,7 @@ const SERVERS = {
   server3: 'http://51.75.118.165:20277',
   server4: 'http://147.135.128.19:20173',
   server5: 'http://147.135.213.72:20099',
+  server6: 'http://195.123.189.235:25987',
 };
 // Sirf /api/code mein purane number ka apna server dhoondne ke liye (bot ki config.js wala ADMIN_KEY).
 const ADMIN_KEY = process.env.ADMIN_KEY || 'XENORMD';

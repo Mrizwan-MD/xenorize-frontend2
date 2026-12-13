@@ -26,6 +26,7 @@ const DEFAULT_SEEDS = [
   { id: 'server3', url: 'http://51.75.118.165:20277' },
   { id: 'server4', url: 'http://147.135.128.19:20173' },
   { id: 'server5', url: 'http://147.135.213.72:20099' },
+  { id: 'server6', url: 'http://195.123.189.235:25987' },
 ];
 const SEEDS = (() => {
   const raw = String(process.env.SERVERS || '').trim(); if (!raw) return DEFAULT_SEEDS;
